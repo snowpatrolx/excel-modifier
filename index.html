@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Excel 自动修改器</title>
+<style>
+:root {
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --primary: #6366f1;
+  --primary-hover: #4f46e5;
+  --primary-light: #eef2ff;
+  --primary-dark: #4338ca;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --text-light: #94a3b8;
+  --border: #e2e8f0;
+  --border-light: #f1f5f9;
+  --success: #10b981;
+  --success-light: #d1fae5;
+  --success-dark: #059669;
+  --danger: #ef4444;
+  --danger-light: #fee2e2;
+  --warning: #f59e0b;
+  --warning-light: #fef3c7;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -2px rgba(0,0,0,0.05);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+.container { max-width: 920px; margin: 0 auto; padding: 24px 16px 80px; }
+
+/* ── 头部 ── */
+header { text-align: center; margin-bottom: 28px; }
+header .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+header .logo-icon {
+  width: 44px; height: 44px;
+  background: linear-gradient(135deg, var(--primary), #8b5cf6);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+}
+header h1 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+header p { color: var(--text-muted); font-size: 14px; margin-top: 4px; }
+
+/* ── 卡片 ── */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+  border: 1px solid var(--border-light);
+  transition: opacity 0.3s, transform 0.3s;
+}
+.card h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card h2 .step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px; height: 22px;
+  background: var(--primary);
+  color: white;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+.card h2 .step-title { flex: 1; }
+.card h2 .step-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-light);
+}
+
+/* ── 上传区 ── */
+.drop-zone {
+  border: 2px dashed #cbd5e1;
+  border-radius: var(--radius);
+  padding: 36px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #f8fafc;
+}
+.drop-zone:hover, .drop-zone.dragover {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  transform: translateY(-1px);
+}
+.drop-zone .upload-icon {
+  width: 48px; height: 48px;
+  margin: 0 auto 10px;
+  background: var(--primary-light);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+.drop-zone p { color: var(--text-muted); font-size: 14px; }
+.drop-zone .sub-hint { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+.drop-zone .file-loaded {
+  color: var(--success-dark);
+  font-weight: 600;
+  font-size: 15px;
+}
+.drop-zone .file-loaded .check { margin-right: 4px; }
+input[type="file"] { display: none; }
+
+.sample-link {
+  text-align: center;
+  margin-top: 10px;
+}
+.sample-link button {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sample-link button:hover { color: var(--primary-hover); }
+
+/* ── 预览表 ── */
+.preview-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+.preview-info .badge {
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  padding: 2px 10px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.preview-table-wrap {
+  overflow-x: auto;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.preview-table th, .preview-table td {
+  padding: 7px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-light);
+  white-space: nowrap;
+}
+.preview-table th {
+  background: #f8fafc;
+  font-weight: 600;
+  color: var(--text-muted);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-size: 12px;
+}
+.preview-table th .col-num {
+  display: inline-block;
+  background: var(--primary);
+  color: white;
+  width: 18px; height: 18px;
+  line-height: 18px;
+  text-align: center;
+  border-radius: 4px;
+  font-size: 11px;
+  margin-right: 4px;
+}
+.preview-table td { color: var(--text); }
+.preview-table tbody tr:hover { background: #f8fafc; }
+
+/* ── 规则区 ── */
+.rules-container { display: flex; flex-direction: column; gap: 12px; }
+.rule-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  background: #f8fafc;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.rule-item:hover { border-color: #cbd5e1; }
+.rule-item.active { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+.rule-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.rule-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px; height: 24px;
+  background: var(--primary);
+  color: white;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.rule-type-select {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  background: white;
+  color: var(--text);
+  outline: none;
+  cursor: pointer;
+}
+.rule-type-select:focus { border-color: var(--primary); }
+.rule-actions { display: flex; gap: 4px; }
+.rule-actions button {
+  background: white;
+  border: 1px solid var(--border);
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.rule-actions button:hover { background: var(--border-light); color: var(--text); }
+.rule-actions button.del:hover { background: var(--danger-light); color: var(--danger); border-color: #fecaca; }
+
+.rule-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+.rule-fields label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--text-muted);
+  gap: 4px;
+  font-weight: 500;
+}
+.rule-fields input, .rule-fields select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  background: white;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s;
+  font-weight: 400;
+}
+.rule-fields input:focus, .rule-fields select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+.rule-fields .full-row { grid-column: 1 / -1; }
+
+.add-rule-btn {
+  background: white;
+  color: var(--primary);
+  border: 1px dashed #c7d2fe;
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  width: 100%;
+  transition: all 0.15s;
+  margin-top: 12px;
+}
+.add-rule-btn:hover {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  border-style: solid;
+}
+
+/* ── 按钮 ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 24px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+}
+.btn-primary {
+  background: var(--primary);
+  color: white;
+  box-shadow: 0 2px 8px rgba(99,102,241,0.25);
+}
+.btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(99,102,241,0.3); }
+.btn-primary:disabled { background: #c7d2fe; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-ghost {
+  background: white;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: var(--bg); }
+.btn-success {
+  background: var(--success);
+  color: white;
+  box-shadow: 0 2px 8px rgba(16,185,129,0.25);
+}
+.btn-success:hover { background: var(--success-dark); }
+
+/* ── 结果区 ── */
+.result-box {
+  padding: 20px;
+  border-radius: var(--radius-sm);
+  background: var(--success-light);
+  border: 1px solid #a7f3d0;
+}
+.result-box.error {
+  background: var(--danger-light);
+  border-color: #fecaca;
+}
+.result-box h3 { font-size: 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.result-box .summary-list {
+  background: rgba(255,255,255,0.6);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.result-box .summary-list li {
+  font-size: 13px;
+  margin-bottom: 4px;
+  list-style: none;
+  padding-left: 4px;
+}
+.result-box .summary-list li::before { content: "→ "; color: var(--success); font-weight: 700; }
+.result-box .download-area {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.spinner {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.hidden { display: none !important; }
+.fade-in { animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── 提示条 ── */
+.tip {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #fffbeb;
+  border-radius: 6px;
+  border: 1px solid #fef3c7;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.tip-icon { color: var(--warning); flex-shrink: 0; }
+
+/* ── 移动端 ── */
+@media (max-width: 640px) {
+  .container { padding: 16px 12px 60px; }
+  .card { padding: 18px 16px; }
+  header h1 { font-size: 20px; }
+  .rule-fields { grid-template-columns: 1fr; }
+  .preview-table th, .preview-table td { padding: 6px 8px; font-size: 12px; }
+  .btn { width: 100%; }
+  .btn-ghost { margin-top: 8px; }
+}
+
+/* ── 底部 ── */
+footer {
+  text-align: center;
+  color: var(--text-light);
+  font-size: 12px;
+  padding: 20px 0;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📊</div>
+      <h1>Excel 自动修改器</h1>
+    </div>
+    <p>上传 Excel · 配置规则 · 批量修改 · 一键下载</p>
+  </header>
+
+  <!-- Step 1: 上传 -->
+  <div class="card" id="uploadCard">
+    <h2>
+      <span class="step-badge">1</span>
+      <span class="step-title">上传 Excel 文件</span>
+    </h2>
+    <div class="drop-zone" id="dropZone">
+      <div class="upload-icon">📎</div>
+      <p id="dropText">点击选择文件，或拖拽到此处</p>
+      <p class="sub-hint">支持 .xlsx 格式，第 1 行需为表头</p>
+      <p class="file-loaded hidden" id="fileName"></p>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+    <div class="sample-link">
+      <button id="loadSampleBtn">没有文件？点击加载示例数据体验 →</button>
+    </div>
+  </div>
+
+  <!-- Step 2: 预览 -->
+  <div class="card hidden" id="previewCard">
+    <h2>
+      <span class="step-badge">2</span>
+      <span class="step-title">数据预览</span>
+      <span class="step-hint">前 20 行</span>
+    </h2>
+    <div class="preview-info" id="previewInfo"></div>
+    <div class="preview-table-wrap">
+      <table class="preview-table" id="previewTable"></table>
+    </div>
+  </div>
+
+  <!-- Step 3: 规则 -->
+  <div class="card hidden" id="rulesCard">
+    <h2>
+      <span class="step-badge">3</span>
+      <span class="step-title">配置修改规则</span>
+      <span class="step-hint">按顺序执行</span>
+    </h2>
+    <div class="rules-container" id="rulesContainer"></div>
+    <button class="add-rule-btn" id="addRuleBtn">+ 添加规则</button>
+    <div class="tip">
+      <span class="tip-icon">💡</span>
+      <span>规则从上到下依次执行，前一条的修改结果会影响后一条。每条规则选择目标列和操作类型即可。</span>
+    </div>
+  </div>
+
+  <!-- Step 4: 执行 -->
+  <div class="card hidden" id="actionCard">
+    <h2>
+      <span class="step-badge">4</span>
+      <span class="step-title">执行并下载</span>
+    </h2>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <button class="btn btn-primary" id="processBtn">
+        <span id="processBtnText">开始处理</span>
+      </button>
+      <button class="btn btn-ghost" id="resetBtn">重新开始</button>
+    </div>
+    <div id="resultArea" style="margin-top:16px;"></div>
+  </div>
+
+  <footer>Excel 自动修改器 · 数据在浏览器内存中处理，不会持久存储</footer>
+</div>
+
+<script>
+const state = {
+  file: null,
+  headers: [],
+  ruleCounter: 0,
+};
+
+// ─── 工具函数 ───
+function $(id) { return document.getElementById(id); }
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s == null ? "" : String(s);
+  return d.innerHTML;
+}
+
+// ─── 上传 ───
+const dropZone = $("dropZone");
+const fileInput = $("fileInput");
+
+dropZone.addEventListener("click", () => fileInput.click());
+dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+dropZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropZone.classList.remove("dragover");
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  const ext = file.name.split(".").pop().toLowerCase();
+  if (ext !== "xlsx" && ext !== "xls") {
+    alert("请上传 .xlsx 格式的文件");
+    return;
+  }
+  state.file = file;
+  const fn = $("fileName");
+  fn.innerHTML = '<span class="check">✅</span>' + escapeHtml(file.name);
+  fn.classList.remove("hidden");
+  $("dropText").classList.add("hidden");
+  dropZone.querySelector(".sub-hint").classList.add("hidden");
+  uploadAndPreview(file);
+}
+
+// 加载示例数据
+$("loadSampleBtn").addEventListener("click", async () => {
+  // 前端生成示例 xlsx 并上传
+  const sampleData = [
+    ["姓名","性别","年龄","工资","电话","入职日期","部门"],
+    ["张三","男",25,8000,"13812345678","2024/1/1","技术部"],
+    ["李四","女",30,12000,"13898765432","2024/3/15","市场部"],
+    ["王五","男",28,9500,"13900001111","2024.5.20","技术部"],
+    ["赵六","男",35,15000,"13700007777","2024年6月1日","销售部"],
+    ["钱七","女",22,6000,"13600008888","2024-08-10","市场部"],
+    ["孙八","男",40,20000,"13500009999","20240101","技术部"],
+    ["周九","",27,7000,"13811112222","2024/2/28","销售部"],
+    ["吴十","男",33,11000,"13933334444","2024.12.25","技术部"],
+    ["郑一","女",29,8500,"13755556666","2024-01-15","市场部"],
+    ["王二","男",31,13000,"13677778888","2024/4/8","销售部"],
+  ];
+  // 用 SheetJS (xlsx) 库在前端生成，这里用简单 CSV→Blob 方式不可行（需要 xlsx）
+  // 改为请求后端生成
+  try {
+    $("loadSampleBtn").textContent = "生成中...";
+    const res = await fetch("/api/sample");
+    const blob = await res.blob();
+    const file = new File([blob], "示例数据.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    handleFile(file);
+  } catch(e) {
+    alert("加载示例失败");
+  } finally {
+    $("loadSampleBtn").textContent = "没有文件？点击加载示例数据体验 →";
+  }
+});
+
+async function uploadAndPreview(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+  try {
+    const res = await fetch("/api/preview", { method: "POST", body: formData });
+    if (!res.ok) throw new Error("解析失败");
+    const data = await res.json();
+    state.headers = data.headers;
+    renderPreview(data);
+    $("previewCard").classList.remove("hidden");
+    $("previewCard").classList.add("fade-in");
+    $("rulesCard").classList.remove("hidden");
+    $("rulesCard").classList.add("fade-in");
+    $("actionCard").classList.remove("hidden");
+    $("actionCard").classList.add("fade-in");
+    // 清空旧规则，添加一条默认
+    $("rulesContainer").innerHTML = "";
+    state.ruleCounter = 0;
+    addRule();
+    // 滚动到预览区
+    $("previewCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) {
+    alert("文件解析失败，请检查格式");
+  }
+}
+
+function renderPreview(data) {
+  const table = $("previewTable");
+  let html = "<thead><tr>";
+  data.headers.forEach((h, i) => {
+    html += `<th><span class="col-num">${i+1}</span>${escapeHtml(h)}</th>`;
+  });
+  html += "</tr></thead><tbody>";
+  data.rows.forEach(row => {
+    html += "<tr>";
+    row.forEach(cell => { html += `<td>${escapeHtml(cell)}</td>`; });
+    html += "</tr>";
+  });
+  html += "</tbody>";
+  table.innerHTML = html;
+  $("previewInfo").innerHTML =
+    `<span class="badge">${data.total_rows} 行</span>` +
+    `<span class="badge">${data.total_cols} 列</span>` +
+    `<span>表头：${data.headers.map(h => escapeHtml(h)).join(" · ")}</span>`;
+}
+
+// ─── 规则定义 ───
+// 列选择下拉菜单用 headers 动态生成
+function colOptions(selected) {
+  return state.headers.map((h, i) =>
+    `<option value="${i+1}" ${selected===i+1?"selected":""}>列${i+1}：${escapeHtml(h)}</option>`
+  ).join("");
+}
+
+const RULE_DEFS = {
+  find_replace: {
+    label: "🔍 查找替换",
+    render: (saved) => `
+      <label>目标列<select data-key="column">${colOptions(saved?.column || 1)}</select></label>
+      <label>查找内容<input type="text" data-key="find" value="${escapeHtml(saved?.find||"")}" placeholder="如：男"></label>
+      <label>替换为<input type="text" data-key="replace" value="${escapeHtml(saved?.replace||"")}" placeholder="如：M"></label>
+      <label>区分大小写<select data-key="match_case"><option value="false" ${saved?.match_case!==true?"selected":""}>否</option><option value="true" ${saved?.match_case===true?"selected":""}>是</option></select></label>
+      <label>全词匹配<select data-key="whole_word"><option value="false" ${saved?.whole_word!==true?"selected":""}>否</option><option value="true" ${saved?.whole_word===true?"selected":""}>是</option></select></label>
+    `,
+  },
+  numeric_calc: {
+    label: "🔢 数值计算",
+    render: (saved) => `
+      <label>目标列<select data-key="column">${colOptions(saved?.column || 1)}</select></label>
+      <label>运算方式<select data-key="operator">
+        <option value="add" ${saved?.operator==="add"?"selected":""}>加 (+)</option>
+        <option value="sub" ${saved?.operator==="sub"?"selected":""}>减 (-)</option>
+        <option value="mul" ${saved?.operator==="mul"?"selected":""}>乘 (×)</option>
+        <option value="div" ${saved?.operator==="div"?"selected":""}>除 (÷)</option>
+        <option value="percent" ${saved?.operator==="percent"?"selected":""}>百分比/折扣</option>
+        <option value="round" ${saved?.operator==="round"?"selected":""}>保留小数位</option>
+      </select></label>
+      <label>操作数<input type="text" data-key="operand" value="${escapeHtml(saved?.operand!=null?saved.operand:"")}" placeholder="如：80（打8折）/ 2（保留2位）"></label>
+    `,
+  },
+  format_convert: {
+    label: "🔄 格式转换",
+    render: (saved) => `
+      <label>目标列<select data-key="column">${colOptions(saved?.column || 1)}</select></label>
+      <label>转换类型<select data-key="format_type">
+        <option value="date" ${saved?.format_type==="date"?"selected":""}>日期格式化</option>
+        <option value="phone" ${saved?.format_type==="phone"?"selected":""}>电话格式化</option>
+        <option value="currency" ${saved?.format_type==="currency"?"selected":""}>货币格式</option>
+        <option value="number_round" ${saved?.format_type==="number_round"?"selected":""}>数字保留小数</option>
+        <option value="uppercase" ${saved?.format_type==="uppercase"?"selected":""}>转大写</option>
+        <option value="lowercase" ${saved?.format_type==="lowercase"?"selected":""}>转小写</option>
+        <option value="trim" ${saved?.format_type==="trim"?"selected":""}>去除空格</option>
+      </select></label>
+      <label>格式参数<span style="font-weight:400;color:var(--text-light)">(可选)</span><input type="text" data-key="format_str" value="${escapeHtml(saved?.format_str||"")}" placeholder="日期如 %Y年%m月%d日"></label>
+    `,
+  },
+  filter_delete: {
+    label: "🗑️ 筛选删除",
+    render: (saved) => `
+      <label>目标列<select data-key="column">${colOptions(saved?.column || 1)}</select></label>
+      <label>条件<select data-key="condition">
+        <option value="equals" ${saved?.condition==="equals"?"selected":""}>等于</option>
+        <option value="contains" ${saved?.condition==="contains"?"selected":""}>包含</option>
+        <option value="empty" ${saved?.condition==="empty"?"selected":""}>为空</option>
+        <option value="not_empty" ${saved?.condition==="not_empty"?"selected":""}>非空</option>
+        <option value="gt" ${saved?.condition==="gt"?"selected":""}>大于</option>
+        <option value="lt" ${saved?.condition==="lt"?"selected":""}>小于</option>
+        <option value="gte" ${saved?.condition==="gte"?"selected":""}>大于等于</option>
+        <option value="lte" ${saved?.condition==="lte"?"selected":""}>小于等于</option>
+        <option value="starts_with" ${saved?.condition==="starts_with"?"selected":""}>开头是</option>
+        <option value="ends_with" ${saved?.condition==="ends_with"?"selected":""}>结尾是</option>
+        <option value="duplicate" ${saved?.condition==="duplicate"?"selected":""}>重复值</option>
+      </select></label>
+      <label>条件值<span style="font-weight:400;color:var(--text-light)">(为空/非空/重复值不需要)</span><input type="text" data-key="value" value="${escapeHtml(saved?.value||"")}" placeholder="比较值"></label>
+    `,
+  },
+};
+
+function addRule(saved) {
+  state.ruleCounter++;
+  const id = state.ruleCounter;
+  const container = $("rulesContainer");
+
+  const div = document.createElement("div");
+  div.className = "rule-item fade-in";
+  div.dataset.id = id;
+
+  const typeOptions = Object.entries(RULE_DEFS)
+    .map(([k, v]) => `<option value="${k}" ${saved?.type===k?"selected":""}>${v.label}</option>`)
+    .join("");
+
+  div.innerHTML = `
+    <div class="rule-header">
+      <span class="rule-num">${id}</span>
+      <select class="rule-type-select" onchange="onRuleTypeChange(${id})">${typeOptions}</select>
+      <div class="rule-actions">
+        <button title="复制规则" onclick="copyRule(${id})">📋</button>
+        <button class="del" title="删除规则" onclick="removeRule(${id})">✕</button>
+      </div>
+    </div>
+    <div class="rule-fields"></div>
+  `;
+  container.appendChild(div);
+  renderRuleFields(id, saved);
+}
+
+function renderRuleFields(id, saved) {
+  const item = document.querySelector(`.rule-item[data-id="${id}"]`);
+  if (!item) return;
+  const type = item.querySelector(".rule-type-select").value;
+  const fieldsDiv = item.querySelector(".rule-fields");
+  fieldsDiv.innerHTML = RULE_DEFS[type].render(saved);
+}
+
+function onRuleTypeChange(id) {
+  renderRuleFields(id, null);
+}
+
+function collectRuleData(id) {
+  const item = document.querySelector(`.rule-item[data-id="${id}"]`);
+  if (!item) return null;
+  const type = item.querySelector(".rule-type-select").value;
+  const fields = item.querySelectorAll("[data-key]");
+  const rule = { type };
+  for (const field of fields) {
+    const key = field.dataset.key;
+    let val = field.value;
+    if (val === "true") val = true;
+    else if (val === "false") val = false;
+    if (key === "column") val = parseInt(val) || 1;
+    if (key === "operand") {
+      const num = parseFloat(val);
+      rule[key] = isNaN(num) ? val : num;
+      continue;
+    }
+    rule[key] = val;
+  }
+  return rule;
+}
+
+function copyRule(id) {
+  const saved = collectRuleData(id);
+  addRule(saved);
+}
+
+function removeRule(id) {
+  const item = document.querySelector(`.rule-item[data-id="${id}"]`);
+  if (item) {
+    item.style.opacity = "0";
+    item.style.transform = "translateX(-10px)";
+    setTimeout(() => item.remove(), 200);
+  }
+}
+
+$("addRuleBtn").addEventListener("click", () => addRule());
+
+// ─── 执行 ───
+$("processBtn").addEventListener("click", async () => {
+  if (!state.file) { alert("请先上传文件"); return; }
+
+  const items = document.querySelectorAll(".rule-item");
+  const rules = [];
+  for (const item of items) {
+    const id = item.dataset.id;
+    const rule = collectRuleData(id);
+    if (rule) rules.push(rule);
+  }
+
+  if (rules.length === 0) {
+    alert("请至少添加一条规则");
+    return;
+  }
+
+  const btn = $("processBtn");
+  const btnText = $("processBtnText");
+  const resultArea = $("resultArea");
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> 处理中...';
+  resultArea.innerHTML = "";
+
+  const formData = new FormData();
+  formData.append("file", state.file);
+  formData.append("rules_json", JSON.stringify(rules));
+
+  try {
+    const res = await fetch("/api/process", { method: "POST", body: formData });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err || "处理失败");
+    }
+
+    const summaryRaw = res.headers.get("X-Process-Summary") || "%E5%A4%84%E7%90%86%E5%AE%8C%E6%88%90";
+    const summary = decodeURIComponent(summaryRaw);
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename="([^"]+)"/);
+    const filename = match ? match[1] : "modified.xlsx";
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+
+    const summaryList = summary.split(" | ").map(s => `<li>${escapeHtml(s)}</li>`).join("");
+
+    resultArea.innerHTML = `
+      <div class="result-box fade-in">
+        <h3>✅ 处理完成</h3>
+        <ul class="summary-list">${summaryList}</ul>
+        <div class="download-area">
+          <a href="${url}" download="${filename}" class="btn btn-success">📥 下载结果文件</a>
+        </div>
+      </div>
+    `;
+    resultArea.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) {
+    resultArea.innerHTML = `
+      <div class="result-box error fade-in">
+        <h3>❌ 处理失败</h3>
+        <p style="font-size:14px;">${escapeHtml(e.message)}</p>
+      </div>
+    `;
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = "开始处理";
+  }
+});
+
+// 重置
+$("resetBtn").addEventListener("click", () => {
+  if (!confirm("确定重新开始吗？当前规则将清空。")) return;
+  state.file = null;
+  state.headers = [];
+  state.ruleCounter = 0;
+  fileInput.value = "";
+  $("fileName").classList.add("hidden");
+  $("dropText").classList.remove("hidden");
+  dropZone.querySelector(".sub-hint").classList.remove("hidden");
+  ["previewCard","rulesCard","actionCard"].forEach(id => $(id).classList.add("hidden"));
+  $("rulesContainer").innerHTML = "";
+  $("resultArea").innerHTML = "";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+</script>
+</body>
+</html>
